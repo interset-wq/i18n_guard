@@ -1,0 +1,6 @@
+{
+  "app.title": "Demo",
+  "greeting": "Hello, {name}",
+  "items": "{count} items",
+  "raw": "raw value"
+}

@@ -1,0 +1,24 @@
+{
+  "locales": {
+    "en": {
+      "default": true,
+      "json": ["locales/en.json"]
+    },
+    "zh": {
+      "json": ["locales/zh.json"]
+    }
+  },
+  "sources": {
+    "roots": ["lib", "web"],
+    "include": ["**/*.dart", "**/*.js", "**/*.ts"]
+  },
+  "hardcodedStrings": {
+    "scripts": ["cjk"],
+    "allowlist": [
+      {
+        "path": "web/catalog.ts",
+        "reason": "Intentional bilingual catalog"
+      }
+    ]
+  }
+}

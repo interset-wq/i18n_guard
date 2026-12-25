@@ -1,0 +1,6 @@
+{
+  "app.title": "演示",
+  "greeting": "你好，{name}",
+  "items": "{count} 项",
+  "raw": "原始值"
+}

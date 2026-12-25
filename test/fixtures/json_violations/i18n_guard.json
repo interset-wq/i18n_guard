@@ -1,0 +1,16 @@
+{
+  "locales": {
+    "en": {
+      "default": true,
+      "json": ["locales/en.json"]
+    },
+    "zh": {
+      "json": ["locales/zh.json"]
+    }
+  },
+  "sources": {
+    "roots": ["lib"],
+    "include": ["**/*.dart"]
+  },
+  "hardcodedStrings": false
+}
