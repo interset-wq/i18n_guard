@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Validates i18n_guard against a PullRead checkout and its temp copy.
-# Usage: examples/pullread/validate.sh /path/to/pullread
+# Usage: example/pullread/validate.sh /path/to/pullread
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,7 +13,7 @@ if [ ! -d "$PULLREAD_DIR" ]; then
   exit 2
 fi
 PULLREAD_DIR="$(cd "$PULLREAD_DIR" && pwd)"
-CONFIG_REL="examples/pullread/i18n_guard.json"
+CONFIG_REL="example/pullread/i18n_guard.json"
 CONFIG="$TOOL_ROOT/$CONFIG_REL"
 TMP="$TOOL_ROOT/temp/pullread_validation"
 

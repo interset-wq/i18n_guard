@@ -15,14 +15,14 @@ localization guard scope.
 From the `i18n_guard` repository:
 
 ```sh
-./examples/pullread/validate.sh /path/to/pullread
+./example/pullread/validate.sh /path/to/pullread
 ```
 
 Or without the script:
 
 ```sh
 dart run bin/i18n_guard.dart check \
-  --config examples/pullread/i18n_guard.json \
+  --config example/pullread/i18n_guard.json \
   --root /path/to/pullread
 ```
 

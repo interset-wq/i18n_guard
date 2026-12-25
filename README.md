@@ -325,7 +325,7 @@ Either a boolean (`false` disables the check) or an object:
 
 ## Real-world validation: PullRead
 
-`examples/pullread/i18n_guard.json` is a working configuration for the
+`example/pullread/i18n_guard.json` is a working configuration for the
 [PullRead](https://github.com/interset-wq/pullread) Flutter app, whose tables
 are split across `app_strings_en.dart`, `app_strings_extra_en.dart`,
 `app_strings_zh.dart`, and `app_strings_extra_zh.dart`, with a bundled WebView
@@ -354,14 +354,14 @@ Validate against a checkout (read-only for the real repository; mutations run
 on a copy under the ignored `temp/` directory):
 
 ```sh
-./examples/pullread/validate.sh /path/to/pullread
+./example/pullread/validate.sh /path/to/pullread
 ```
 
 Or run manually from this tool repository:
 
 ```sh
 dart run bin/i18n_guard.dart check \
-  --config examples/pullread/i18n_guard.json \
+  --config example/pullread/i18n_guard.json \
   --root /path/to/pullread
 ```
 
@@ -450,7 +450,7 @@ dart pub get
 dart format --output=none --set-exit-if-changed .
 dart analyze
 dart test
-./examples/pullread/validate.sh /path/to/pullread
+./example/pullread/validate.sh /path/to/pullread
 ```
 
 Temporary files go in `temp/` (git-ignored).
