@@ -1,0 +1,20 @@
+name: i18n_guard
+description: Offline CI guard for localized Dart/Flutter and WebView string tables.
+version: 0.1.0
+repository: https://github.com/interset-wq/i18n_guard
+
+environment:
+  sdk: ^3.13.0
+
+executables:
+  i18n_guard: i18n_guard
+
+dependencies:
+  analyzer: ^14.8.0
+  args: ^2.7.0
+  glob: ^2.1.0
+  path: ^1.9.0
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.31.0
