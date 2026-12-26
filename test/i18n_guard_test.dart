@@ -302,6 +302,114 @@ void main() {
     });
   });
 
+  group('JS/TS key usage', () {
+    test('default patterns scan JS/TS calls without false positives', () {
+      final human = _runFixture('js_key_usage');
+      expect(human.code, 1);
+      expect(human.err, isEmpty);
+      expect(
+        human.out,
+        contains(
+          "web/app.js:12: source key 'missing.js.key' is missing from default "
+          "locale 'en' (missingSourceKey)",
+        ),
+      );
+      expect(human.out, isNot(contains('comment.line.missing')));
+      expect(human.out, isNot(contains('ordinary.string.missing')));
+
+      final result = _runFixture('js_key_usage', json: true);
+      expect(result.code, 1);
+      expect(result.err, isEmpty);
+      final report = _parseJsonReport(result.out);
+      expect(report['ok'], isFalse);
+      final diagnostics = _diagnostics(report);
+      expect(diagnostics, hasLength(7));
+      expect(_countCode(diagnostics, 'missingSourceKey'), 7);
+
+      final byKey = <String, Map<String, dynamic>>{
+        for (final diagnostic in diagnostics)
+          diagnostic['key'] as String: diagnostic,
+      };
+      expect(byKey.keys.toSet(), <String>{
+        'missing.js.key',
+        'missing.escaped',
+        'missing.template',
+        'missing.inner',
+        'missing.after.comment',
+        'missing.member.key',
+        'missing.ts.key',
+      });
+
+      void expectLocation(String key, String file, int line, int column) {
+        final diagnostic = byKey[key]!;
+        expect(diagnostic['file'], file);
+        expect(diagnostic['line'], line);
+        expect(diagnostic['column'], column);
+        expect(diagnostic['locale'], 'en');
+        expect(diagnostic['check'], 'missingSourceKeys');
+      }
+
+      expectLocation('missing.js.key', 'web/app.js', 12, 1);
+      expectLocation('missing.escaped', 'web/app.js', 14, 1);
+      expectLocation('missing.template', 'web/app.js', 16, 1);
+      expectLocation('missing.inner', 'web/app.js', 18, 22);
+      expectLocation('missing.after.comment', 'web/app.js', 19, 1);
+      expectLocation('missing.member.key', 'web/app.js', 20, 1);
+      expectLocation('missing.ts.key', 'web/feature.ts', 2, 3);
+
+      // Comments, regex bodies, ordinary strings, unrelated call arguments,
+      // and interpolated templates are not key usages.
+      for (final key in byKey.keys) {
+        expect(key, isNot(contains('comment.')));
+        expect(key, isNot(contains('regex.')));
+        expect(key, isNot(contains('class.')));
+        expect(key, isNot(contains('ordinary.')));
+        expect(key, isNot(contains('plain.')));
+      }
+
+      final summary = report['summary'] as Map<String, dynamic>;
+      expect(summary['localeKeyCounts'], <String, dynamic>{'en': 7, 'zh': 7});
+      expect(summary['sourceKeys'], 14);
+      expect(summary['filesScanned'], 2);
+      expect(summary['diagnostics'], 7);
+      expect(summary['byCheck'], <String, dynamic>{
+        'keyParity': 0,
+        'placeholders': 0,
+        'missingSourceKeys': 7,
+        'hardcodedStrings': 0,
+        'parse': 0,
+      });
+    });
+
+    test('per-language scoped key usage patterns apply predictably', () {
+      final result = _runFixture('js_key_usage_scoped', json: true);
+      expect(result.code, 1);
+      expect(result.err, isEmpty);
+      final report = _parseJsonReport(result.out);
+      expect(report['ok'], isFalse);
+      final diagnostics = _diagnostics(report);
+      expect(diagnostics, hasLength(5));
+      expect(_countCode(diagnostics, 'missingSourceKey'), 5);
+
+      final actual = <String>[
+        for (final diagnostic in diagnostics)
+          '${diagnostic['key']}@${diagnostic['file']}:'
+              '${diagnostic['line']}:${diagnostic['column']}',
+      ];
+      expect(actual, <String>[
+        'missing.dart.only@lib/main.dart:5:13',
+        'missing.all.dart@lib/main.dart:6:13',
+        'missing.custom.js@web/app.js:3:1',
+        'missing.all.js@web/app.js:5:1',
+        'missing.custom.ts@web/app.ts:2:1',
+      ]);
+
+      final summary = report['summary'] as Map<String, dynamic>;
+      expect(summary['sourceKeys'], 9);
+      expect(summary['filesScanned'], 3);
+    });
+  });
+
   group('CLI behavior', () {
     test('missing config and malformed arguments return exit 2', () {
       final out = StringBuffer();

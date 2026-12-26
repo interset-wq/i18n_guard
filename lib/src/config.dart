@@ -39,10 +39,22 @@ class GuardConfigException implements Exception {
 }
 
 class KeyUsagePattern {
-  KeyUsagePattern(this.source) : regex = RegExp(source);
+  KeyUsagePattern(this.source, {Set<String>? languages})
+    : regex = RegExp(source),
+      languages = languages == null
+          ? null
+          : Set<String>.unmodifiable(languages);
 
   final String source;
   final RegExp regex;
+
+  /// Canonical source languages this pattern applies to (`dart`, `javascript`,
+  /// `typescript`). `null` means all supported languages.
+  final Set<String>? languages;
+
+  bool appliesTo(String language) {
+    return languages == null || languages!.contains(language);
+  }
 
   String? extractKey(String candidate) {
     final match = regex.firstMatch(candidate);
@@ -361,26 +373,7 @@ GuardConfig loadConfig(String configPath, {String? cliRoot}) {
     );
   }
 
-  final rawPatterns = decoded['keyUsagePatterns'];
-  var keyUsageSource = kDefaultKeyUsagePatterns;
-  if (rawPatterns != null) {
-    if (rawPatterns is! List) {
-      throw GuardConfigException(
-        'Config field "keyUsagePatterns" must be a list of regex strings.',
-      );
-    }
-    keyUsageSource = _requireStringList(rawPatterns, 'keyUsagePatterns');
-  }
-  final keyUsagePatterns = <KeyUsagePattern>[];
-  for (final pattern in keyUsageSource) {
-    try {
-      keyUsagePatterns.add(KeyUsagePattern(pattern));
-    } on FormatException catch (error) {
-      throw GuardConfigException(
-        'Invalid regex in keyUsagePatterns "$pattern": ${error.message}',
-      );
-    }
-  }
+  final keyUsagePatterns = _parseKeyUsagePatterns(decoded['keyUsagePatterns']);
 
   final hardcoded = _parseHardcodedConfig(decoded['hardcodedStrings']);
 
@@ -395,6 +388,90 @@ GuardConfig loadConfig(String configPath, {String? cliRoot}) {
     keyUsagePatterns: keyUsagePatterns,
     hardcoded: hardcoded,
   );
+}
+
+const Map<String, String> _keyUsageLanguageAliases = <String, String>{
+  'dart': 'dart',
+  'javascript': 'javascript',
+  'js': 'javascript',
+  'jsx': 'javascript',
+  'typescript': 'typescript',
+  'ts': 'typescript',
+  'tsx': 'typescript',
+};
+
+List<KeyUsagePattern> _parseKeyUsagePatterns(Object? rawPatterns) {
+  if (rawPatterns == null) {
+    return kDefaultKeyUsagePatterns
+        .map((pattern) => KeyUsagePattern(pattern))
+        .toList();
+  }
+  if (rawPatterns is! List) {
+    throw GuardConfigException(
+      'Config field "keyUsagePatterns" must be a list of regex strings or '
+      '{"pattern", "languages"} objects.',
+    );
+  }
+  final patterns = <KeyUsagePattern>[];
+  for (var index = 0; index < rawPatterns.length; index++) {
+    final raw = rawPatterns[index];
+    String source;
+    Set<String>? languages;
+    if (raw is String) {
+      source = raw;
+    } else if (raw is Map<String, dynamic>) {
+      final rawPattern = raw['pattern'];
+      if (rawPattern is! String) {
+        throw GuardConfigException(
+          'Config field "keyUsagePatterns[$index].pattern" must be a string.',
+        );
+      }
+      source = rawPattern;
+      final rawLanguages = raw['languages'];
+      if (rawLanguages != null) {
+        if (rawLanguages is! List) {
+          throw GuardConfigException(
+            'Config field "keyUsagePatterns[$index].languages" must be a list '
+            'of language names.',
+          );
+        }
+        final names = _requireStringList(
+          rawLanguages,
+          'keyUsagePatterns[$index].languages',
+        );
+        if (names.isEmpty) {
+          throw GuardConfigException(
+            'Config field "keyUsagePatterns[$index].languages" must not be '
+            'empty; omit it to apply the pattern to all languages.',
+          );
+        }
+        languages = <String>{};
+        for (final name in names) {
+          final normalized = _keyUsageLanguageAliases[name.toLowerCase()];
+          if (normalized == null) {
+            throw GuardConfigException(
+              'Unknown language "$name" in keyUsagePatterns[$index].languages; '
+              'supported: dart, javascript (js), typescript (ts).',
+            );
+          }
+          languages.add(normalized);
+        }
+      }
+    } else {
+      throw GuardConfigException(
+        'Config field "keyUsagePatterns[$index]" must be a regex string or an '
+        'object with a "pattern" string.',
+      );
+    }
+    try {
+      patterns.add(KeyUsagePattern(source, languages: languages));
+    } on FormatException catch (error) {
+      throw GuardConfigException(
+        'Invalid regex in keyUsagePatterns "$source": ${error.message}',
+      );
+    }
+  }
+  return patterns;
 }
 
 HardcodedConfig _parseHardcodedConfig(Object? raw) {

@@ -1,0 +1,16 @@
+{
+  "locales": {
+    "en": {
+      "default": true,
+      "json": ["locales/en.json"]
+    },
+    "zh": {
+      "json": ["locales/zh.json"]
+    }
+  },
+  "sources": {
+    "roots": ["web"],
+    "include": ["**/*.js", "**/*.ts"]
+  },
+  "hardcodedStrings": false
+}

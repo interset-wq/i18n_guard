@@ -1,3 +1,7 @@
+import 'config.dart';
+import 'key_usage.dart';
+import 'path_utils.dart';
+
 /// A decoded JavaScript/TypeScript string literal.
 class JsStringLiteral {
   const JsStringLiteral({
@@ -20,9 +24,29 @@ class JsStringLiteral {
   }
 }
 
+enum JsTokenKind { identifier, string, template, punctuation, number, regex }
+
+/// A significant JavaScript/TypeScript token. Comments and whitespace are
+/// omitted; string and template tokens carry their decoded literal when the
+/// token is a complete literal (templates with `${...}` expressions do not).
+class JsToken {
+  const JsToken({
+    required this.kind,
+    required this.start,
+    required this.end,
+    this.literal,
+  });
+
+  final JsTokenKind kind;
+  final int start;
+  final int end;
+  final JsStringLiteral? literal;
+}
+
 class JsLexResult {
-  const JsLexResult(this.strings);
+  const JsLexResult(this.strings, this.tokens);
   final List<JsStringLiteral> strings;
+  final List<JsToken> tokens;
 }
 
 /// Lightweight JavaScript/TypeScript scanner that extracts string and
@@ -33,12 +57,22 @@ class JsLexer {
 
   final String source;
   final List<JsStringLiteral> _strings = <JsStringLiteral>[];
+  final List<JsToken> _tokens = <JsToken>[];
   int _index = 0;
   bool _regexAllowed = true;
 
   JsLexResult lex() {
     _scanCode(stopAtBrace: false);
-    return JsLexResult(_strings);
+    return JsLexResult(_strings, _tokens);
+  }
+
+  void _addToken(
+    JsTokenKind kind,
+    int start,
+    int end, {
+    JsStringLiteral? literal,
+  }) {
+    _tokens.add(JsToken(kind: kind, start: start, end: end, literal: literal));
   }
 
   void _setValue() {
@@ -76,15 +110,19 @@ class JsLexer {
           continue;
         }
         if (_regexAllowed) {
+          final start = _index;
           final end = _trySkipRegex(_index);
           if (end != null) {
+            _addToken(JsTokenKind.regex, start, end);
             _index = end;
             _setValue();
             continue;
           }
         }
+        final start = _index;
         final punct = _readPunct();
         _index += punct.length;
+        _addToken(JsTokenKind.punctuation, start, _index);
         // Division or division assignment: an expression may follow.
         _regexAllowed = true;
         continue;
@@ -106,17 +144,22 @@ class JsLexer {
             _isIdentPart(source.codeUnitAt(_index))) {
           _index++;
         }
+        _addToken(JsTokenKind.identifier, start, _index);
         _setIdentifier(source.substring(start, _index));
         continue;
       }
       if (_isDigit(char)) {
+        final start = _index;
         _index = _skipNumber(_index);
+        _addToken(JsTokenKind.number, start, _index);
         _setValue();
         continue;
       }
       if (char == 0x7B) {
+        final start = _index;
         braceDepth++;
         _index++;
+        _addToken(JsTokenKind.punctuation, start, _index);
         _setOpen();
         continue;
       }
@@ -125,13 +168,17 @@ class JsLexer {
           _index++;
           return _index;
         }
+        final start = _index;
         if (braceDepth > 0) braceDepth--;
         _index++;
+        _addToken(JsTokenKind.punctuation, start, _index);
         _setOpen();
         continue;
       }
+      final punctStart = _index;
       final punct = _readPunct();
       _index += punct.length;
+      _addToken(JsTokenKind.punctuation, punctStart, _index);
       if (punct == ')' || punct == ']' || punct == '++' || punct == '--') {
         _setCloseParen();
       } else if (punct == '.') {
@@ -217,15 +264,15 @@ class JsLexer {
       offsets.add(i);
       i++;
     }
-    if (value.isNotEmpty) {
-      _strings.add(
-        JsStringLiteral(
-          value: value.toString(),
-          offsets: offsets,
-          start: start,
-        ),
-      );
+    final literal = JsStringLiteral(
+      value: value.toString(),
+      offsets: offsets,
+      start: start,
+    );
+    if (literal.value.isNotEmpty) {
+      _strings.add(literal);
     }
+    _addToken(JsTokenKind.string, start, i, literal: literal);
     return i;
   }
 
@@ -234,6 +281,9 @@ class JsLexer {
     final value = StringBuffer();
     final offsets = <int>[];
     var pieceStart = start;
+    var hasExpression = false;
+    final tokenIndex = _tokens.length;
+    _tokens.add(JsToken(kind: JsTokenKind.template, start: start, end: start));
 
     void flush() {
       if (value.isNotEmpty) {
@@ -249,9 +299,27 @@ class JsLexer {
       }
     }
 
+    void finalizeToken(int end) {
+      JsStringLiteral? literal;
+      if (!hasExpression) {
+        literal = JsStringLiteral(
+          value: value.toString(),
+          offsets: List<int>.of(offsets),
+          start: start,
+        );
+      }
+      _tokens[tokenIndex] = JsToken(
+        kind: JsTokenKind.template,
+        start: start,
+        end: end,
+        literal: literal,
+      );
+    }
+
     while (i < source.length) {
       final char = source.codeUnitAt(i);
       if (char == 0x60) {
+        finalizeToken(i + 1);
         flush();
         return i + 1;
       }
@@ -262,6 +330,7 @@ class JsLexer {
       if (char == 0x24 &&
           i + 1 < source.length &&
           source.codeUnitAt(i + 1) == 0x7B) {
+        hasExpression = true;
         flush();
         _index = i + 2;
         _setOpen();
@@ -273,6 +342,7 @@ class JsLexer {
       offsets.add(i);
       i++;
     }
+    finalizeToken(i);
     flush();
     return i;
   }
@@ -466,6 +536,118 @@ class JsLexer {
     }
     return i;
   }
+}
+
+const Set<String> _nonCallKeywords = <String>{
+  'if',
+  'for',
+  'while',
+  'switch',
+  'catch',
+  'with',
+  'function',
+  'return',
+  'typeof',
+  'void',
+  'delete',
+  'throw',
+  'new',
+  'await',
+  'yield',
+  'do',
+  'else',
+  'case',
+  'in',
+  'of',
+  'instanceof',
+  'import',
+  'export',
+  'extends',
+  'default',
+};
+
+String _jsTokenText(String source, JsToken token) {
+  return source.substring(token.start, token.end);
+}
+
+bool _isJsPunctuation(String source, JsToken token, String text) {
+  return token.kind == JsTokenKind.punctuation &&
+      _jsTokenText(source, token) == text;
+}
+
+int? _jsCalleeStart(List<JsToken> tokens, String source, int parenIndex) {
+  var start = parenIndex - 1;
+  if (start < 0) return null;
+  if (tokens[start].kind != JsTokenKind.identifier) return null;
+  while (start >= 2 &&
+      tokens[start - 2].kind == JsTokenKind.identifier &&
+      (_isJsPunctuation(source, tokens[start - 1], '.') ||
+          _isJsPunctuation(source, tokens[start - 1], '?.'))) {
+    start -= 2;
+  }
+  if (start == parenIndex - 1 &&
+      _nonCallKeywords.contains(_jsTokenText(source, tokens[start]))) {
+    return null;
+  }
+  return start;
+}
+
+/// Collects literal locale key usages from JS/TS call expressions. Only the
+/// first argument of a direct identifier/member call is considered, and it
+/// must be a string or expression-free template literal.
+List<KeyUsageOccurrence> collectJsKeyUsages(
+  JsLexResult lexed,
+  String source,
+  String relativePath,
+  LineIndex lines,
+  List<KeyUsagePattern> patterns,
+) {
+  if (patterns.isEmpty) return const <KeyUsageOccurrence>[];
+  final tokens = lexed.tokens;
+  final occurrences = <KeyUsageOccurrence>[];
+  for (var i = 1; i + 2 < tokens.length; i++) {
+    final paren = tokens[i];
+    if (!_isJsPunctuation(source, paren, '(')) continue;
+    final argument = tokens[i + 1];
+    if (argument.kind != JsTokenKind.string &&
+        argument.kind != JsTokenKind.template) {
+      continue;
+    }
+    final literal = argument.literal;
+    if (literal == null || literal.value.isEmpty) continue;
+    final after = tokens[i + 2];
+    if (!_isJsPunctuation(source, after, ',') &&
+        !_isJsPunctuation(source, after, ')')) {
+      continue;
+    }
+    final start = _jsCalleeStart(tokens, source, i);
+    if (start == null) continue;
+    final calleeBuffer = StringBuffer();
+    for (var j = start; j < i; j++) {
+      calleeBuffer.write(_jsTokenText(source, tokens[j]));
+    }
+    final compactCallee = calleeBuffer.toString();
+    final rawCallee = source.substring(tokens[start].start, paren.start).trim();
+    if (rawCallee.isEmpty) continue;
+    if (!matchesKeyUsagePatterns(
+      patterns,
+      rawCallee,
+      compactCallee,
+      literal.value,
+    )) {
+      continue;
+    }
+    final position = lines.positionAt(tokens[start].start);
+    occurrences.add(
+      KeyUsageOccurrence(
+        key: literal.value,
+        file: relativePath,
+        line: position.line,
+        column: position.column,
+      ),
+    );
+  }
+  return occurrences;
 }
 
 /// Convenience wrapper for lexing a JS/TS source string.

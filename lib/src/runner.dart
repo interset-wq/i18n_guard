@@ -7,6 +7,7 @@ import 'config.dart';
 import 'dart_support.dart';
 import 'diagnostics.dart';
 import 'js_support.dart';
+import 'key_usage.dart';
 import 'path_utils.dart';
 import 'source_discovery.dart';
 
@@ -187,17 +188,33 @@ GuardReport runGuard(GuardConfig config) {
     }
   }
 
-  // 4. Literal key usage check (Dart sources only).
+  // 4. Literal key usage check (Dart call AST and JS/TS tokenized calls).
+  List<KeyUsagePattern> patternsFor(SourceLanguage language) {
+    return config.keyUsagePatterns
+        .where((pattern) => pattern.appliesTo(language.name))
+        .toList();
+  }
+
   final keyOccurrences = <String, List<KeyUsageOccurrence>>{};
   for (final file in baseFiles) {
-    if (file.language != SourceLanguage.dart) continue;
     final loaded = loadedSources[file.absolutePath]!;
-    reportDartParseIssues(loaded);
-    final occurrences = collectDartKeyUsages(
-      loaded.dart,
-      file.relativePath,
-      config.keyUsagePatterns,
-    );
+    List<KeyUsageOccurrence> occurrences;
+    if (file.language == SourceLanguage.dart) {
+      reportDartParseIssues(loaded);
+      occurrences = collectDartKeyUsages(
+        loaded.dart,
+        file.relativePath,
+        patternsFor(file.language),
+      );
+    } else {
+      occurrences = collectJsKeyUsages(
+        loaded.js,
+        loaded.content,
+        file.relativePath,
+        loaded.lines,
+        patternsFor(file.language),
+      );
+    }
     for (final occurrence in occurrences) {
       keyOccurrences.putIfAbsent(occurrence.key, () => []).add(occurrence);
     }
@@ -209,7 +226,9 @@ GuardReport runGuard(GuardConfig config) {
       ..sort((a, b) {
         final fileCompare = a.file.compareTo(b.file);
         if (fileCompare != 0) return fileCompare;
-        return a.line.compareTo(b.line);
+        final lineCompare = a.line.compareTo(b.line);
+        if (lineCompare != 0) return lineCompare;
+        return a.column.compareTo(b.column);
       });
     final first = occurrences.first;
     final usageSuffix = occurrences.length == 1

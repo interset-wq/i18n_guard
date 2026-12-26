@@ -1,0 +1,6 @@
+{
+  "shared": "Shared",
+  "dart.only": "Dart only pattern",
+  "custom.js": "Custom JavaScript pattern",
+  "custom.ts": "Custom TypeScript pattern"
+}

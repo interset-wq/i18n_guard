@@ -4,6 +4,7 @@ import 'package:analyzer/dart/ast/visitor.dart';
 
 import 'config.dart';
 import 'diagnostics.dart';
+import 'key_usage.dart';
 import 'path_utils.dart';
 
 class DartParseIssue {
@@ -171,20 +172,6 @@ String? constantStringValue(Expression? expression) {
   return null;
 }
 
-class KeyUsageOccurrence {
-  const KeyUsageOccurrence({
-    required this.key,
-    required this.file,
-    required this.line,
-    required this.column,
-  });
-
-  final String key;
-  final String file;
-  final int line;
-  final int column;
-}
-
 List<KeyUsageOccurrence> collectDartKeyUsages(
   DartDocument document,
   String relativePath,
@@ -228,54 +215,19 @@ class _KeyUsageCollector extends RecursiveAstVisitor<void> {
     final rawCallee = document.content.substring(node.offset, leftParen).trim();
     final compactCallee = rawCallee.replaceAll(RegExp(r'\s+'), '');
 
-    for (final callee in <String>{rawCallee, compactCallee}) {
-      for (final pattern in patterns) {
-        for (final quoted in _quotedKeyCandidates(key)) {
-          final candidate = '$callee($quoted)';
-          final extracted = pattern.extractKey(candidate);
-          if (extracted == null || extracted.isEmpty) continue;
-          if (_unescapeKey(extracted) != key) continue;
-          final position = document.lines.positionAt(node.offset);
-          occurrences.add(
-            KeyUsageOccurrence(
-              key: key,
-              file: file,
-              line: position.line,
-              column: position.column,
-            ),
-          );
-          return;
-        }
-      }
+    if (!matchesKeyUsagePatterns(patterns, rawCallee, compactCallee, key)) {
+      return;
     }
+    final position = document.lines.positionAt(node.offset);
+    occurrences.add(
+      KeyUsageOccurrence(
+        key: key,
+        file: file,
+        line: position.line,
+        column: position.column,
+      ),
+    );
   }
-}
-
-List<String> _quotedKeyCandidates(String key) {
-  String escaped(String quote) {
-    final buffer = StringBuffer();
-    for (final char in key.split('')) {
-      if (char == r'\' || char == quote) buffer.write(r'\');
-      buffer.write(char);
-    }
-    return buffer.toString();
-  }
-
-  return <String>["'${escaped("'")}'", '"${escaped('"')}"'];
-}
-
-String _unescapeKey(String value) {
-  final buffer = StringBuffer();
-  for (var i = 0; i < value.length; i++) {
-    final char = value[i];
-    if (char == r'\' && i + 1 < value.length) {
-      i++;
-      buffer.write(value[i]);
-    } else {
-      buffer.write(char);
-    }
-  }
-  return buffer.toString();
 }
 
 class StringOccurrence {

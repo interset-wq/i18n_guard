@@ -1,0 +1,6 @@
+{
+  "shared": "共享",
+  "dart.only": "仅 Dart 模式",
+  "custom.js": "自定义 JavaScript 模式",
+  "custom.ts": "自定义 TypeScript 模式"
+}

@@ -1,0 +1,30 @@
+{
+  "locales": {
+    "en": {
+      "default": true,
+      "json": ["locales/en.json"]
+    },
+    "zh": {
+      "json": ["locales/zh.json"]
+    }
+  },
+  "sources": {
+    "roots": ["lib", "web"],
+    "include": ["**/*.dart", "**/*.js", "**/*.ts"]
+  },
+  "keyUsagePatterns": [
+    "\\bcontext\\.s\\(\\s*'([^']+)'",
+    {
+      "pattern": "\\buiLabel\\(\\s*['\"]([^'\"]+)['\"]",
+      "languages": ["js", "ts"]
+    },
+    {
+      "pattern": "\\bdartOnly\\(\\s*'([^']+)'",
+      "languages": ["dart"]
+    },
+    {
+      "pattern": "\\ballLang\\(\\s*'([^']+)'"
+    }
+  ],
+  "hardcodedStrings": false
+}

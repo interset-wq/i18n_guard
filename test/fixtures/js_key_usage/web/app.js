@@ -1,0 +1,20 @@
+// context.s('comment.line.missing');
+/* context.s('comment.block.missing'); */
+const regex = /context\.s\('regex.missing'\)/;
+const regexClass = /['"]context\.s\('class.missing'\)['"]/;
+const ordinary = "context.s('ordinary.string.missing')";
+const plain = 'plain.missing';
+const notACall = someFn('ordinary.argument.missing');
+context.s('present.s');
+context.s("present.double");
+strings('present.strings');
+strings.get('present.get');
+context.s('missing.js.key');
+context.s('escaped\u002Ekey');
+context.s('missing\u002Eescaped');
+context.s(`present.template`);
+context.s(`missing.template`);
+context.s(`present.${value}`);
+const wrapped = `x ${context.s('missing.inner')} y`;
+context.s /* comment */ ('missing.after.comment');
+window.strings.get('missing.member.key');

@@ -1,0 +1,9 @@
+{
+  "present.s": "演示 .s",
+  "present.double": "演示双引号",
+  "present.strings": "演示 strings 调用",
+  "present.get": "演示 get 调用",
+  "present.template": "演示模板",
+  "present.ts": "演示 TypeScript",
+  "escaped.key": "转义键"
+}

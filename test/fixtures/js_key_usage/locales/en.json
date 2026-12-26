@@ -1,0 +1,9 @@
+{
+  "present.s": "Present .s",
+  "present.double": "Present double quoted",
+  "present.strings": "Present strings call",
+  "present.get": "Present get call",
+  "present.template": "Present template",
+  "present.ts": "Present TypeScript",
+  "escaped.key": "Escaped key"
+}

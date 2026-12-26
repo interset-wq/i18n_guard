@@ -3,7 +3,7 @@
 `i18n_guard` is an offline localization drift guard for Dart/Flutter apps and
 hybrid Dart + WebView/JS/TS projects. It reads locale tables from Dart maps or
 JSON, scans source files with real Dart AST parsing and a JavaScript/TypeScript
-string lexer, and fails CI when translations, placeholders, literal keys, or
+lexer, and fails CI when translations, placeholders, literal keys, or
 hardcoded script text drift apart.
 
 ## The problem
@@ -29,8 +29,9 @@ that runs offline in CI and does not require the Flutter SDK.
 2. **Placeholder parity** - for every shared key, the set of `{placeholder}`
    names matches the default locale (for example `{count}`, `{name}`).
 3. **Literal source key usage** - literal keys at configured call patterns
-   (default: `.s('key')`, `strings('key')`, `strings.get('key')`) must exist in
-   the default locale table.
+   (default: `.s('key')`, `strings('key')`, `strings.get('key')`) in Dart and
+   JS/TS call expressions must exist in the default locale table. Key patterns
+   can be scoped to specific languages.
 4. **Hardcoded script strings** - string literals in Dart and JS/TS sources
    containing configured scripts (default: `cjk`, i.e. Han ideographs) are
    reported. Comments, regex literal bodies, locale files, excluded paths, and
@@ -252,8 +253,8 @@ default, hardcoded-string scanning.
 
 ### `keyUsagePatterns` (optional)
 
-List of regular expressions that identify literal key usages in **Dart** call
-expressions. Defaults:
+List of regular expressions that identify literal key usages in **Dart and
+JS/TS** call expressions. Defaults:
 
 ```json
 [
@@ -263,12 +264,43 @@ expressions. Defaults:
 ]
 ```
 
-The scanner uses the analyzer AST to find call expressions and their first
-string argument, then matches patterns against a canonical call string such as
-`context.s('key')` or `strings.get("key")`. This makes raw/triple-quoted keys,
-double-quoted keys, and comments work correctly. A pattern must capture the
-key either through a named group `(?<key>...)` or the first capturing group.
-Set `"keyUsagePatterns": []` to disable source key usage checking.
+Each list item may be either a regex string (which applies to all supported
+source languages) or an object with `pattern` and an optional `languages`
+array for per-language scoping:
+
+```json
+[
+  "\\bcontext\\.s\\(\\s*'([^']+)'",
+  {
+    "pattern": "\\buiLabel\\(\\s*['\"]([^'\"]+)['\"]",
+    "languages": ["javascript", "typescript"]
+  },
+  {
+    "pattern": "\\bstrings\\.get\\(\\s*'([^']+)'",
+    "languages": ["dart"]
+  }
+]
+```
+
+- `pattern` (required): the regular expression source.
+- `languages` (optional): list of source languages the pattern applies to.
+  Supported names: `dart`, `javascript` (alias `js`, `jsx`), and `typescript`
+  (alias `ts`, `tsx`). Omit `languages` to apply the pattern to every language.
+  A non-empty language list is required when the field is present.
+
+For **Dart**, the scanner uses the analyzer AST to find call expressions and
+their first string argument. For **JS/TS**, it uses the lexer token stream to
+find direct identifier or dotted member call expressions (`fn(...)`,
+`obj.fn(...)`, `strings.get(...)`) whose first argument is a string or
+expression-free template literal, skipping comments, regex literal bodies, and
+ordinary string literals. In both languages patterns are matched against a
+canonical call string such as `context.s('key')` or `strings.get("key")`.
+This makes raw/triple-quoted Dart strings, double-quoted JS strings, escape
+sequences, and expression-free JS template literals work correctly. Template
+literals with `${...}` are not treated as literal keys, but code inside their
+interpolations is still scanned for calls. A pattern must capture the key
+either through a named group `(?<key>...)` or the first capturing group. Set
+`"keyUsagePatterns": []` to disable source key usage checking.
 
 ### `hardcodedStrings` (optional)
 
@@ -299,8 +331,8 @@ Either a boolean (`false` disables the check) or an object:
 - `patterns`: optional list of custom regexes; any match is reported as a
   hardcoded string.
 - `roots` / `include`: optional overrides for hardcoded scanning only. When
-  omitted, hardcoded scanning uses `sources`. This lets you scan Dart key usage
-  across `lib/` while limiting hardcoded-string checks to `lib/src` and
+  omitted, hardcoded scanning uses `sources`. This lets you scan source key
+  usage across `lib/` while limiting hardcoded-string checks to `lib/src` and
   `assets/reader`.
 - `exclude`: additional exclude globs applied to hardcoded scanning on top of
   `sources.exclude`.
@@ -320,7 +352,9 @@ Either a boolean (`false` disables the check) or an object:
 - **JS/TS**: a lightweight lexer skips `//` and `/* ... */` comments, handles
   quoted strings, template literals with nested `${...}` expressions, escape
   sequences (including `\uXXXX` and `\u{...}`), and avoids treating regex
-  literal bodies as strings.
+  literal bodies as strings. The same token stream drives both hardcoded-string
+  detection and literal source key usage detection; comments, regex bodies,
+  and standalone string literals cannot trigger key-usage checks.
 - **JSON locale files**: decoded with `dart:convert`.
 
 ## Real-world validation: PullRead
@@ -335,8 +369,10 @@ Design of the example config:
 
 - Locale tables: two English Dart map files and two Chinese Dart map files,
   merged per locale (1,262 keys per locale).
-- `sources`: key usage patterns are scanned across `lib/` (excluding locale
-  files), covering all `.s(...)`, `strings(...)`, and `strings.get(...)` calls.
+- `sources`: Dart key usage patterns are scanned across `lib/` (excluding
+  locale files), covering all `.s(...)`, `strings(...)`, and
+  `strings.get(...)` calls. The same `keyUsagePatterns` mechanism also supports
+  JS/TS files when they are included in `sources.include`.
 - `hardcodedStrings`: scanned in `lib/src` and `assets/reader` (Dart/JS), with:
   - `lib/src/i18n/**` and `assets/reader/vendor/**` excluded
   - `lib/src/ui/settings/settings_search.dart` allowlisted by path because it
@@ -424,10 +460,12 @@ tables:
 
 ## Limitations
 
-- **Dart-only key usage scanning**: `keyUsagePatterns` applies to Dart call
-  expressions. JS/TS key usage mappings (for example a JS `uiLabel('key')` call
-  mapped to a Dart table key) are not resolved; keep dedicated tests for those
-  mappings. JS/TS files are still scanned for hardcoded strings.
+- **Literal call key usage only**: `keyUsagePatterns` matches literal keys in
+  Dart calls and direct JS/TS identifier/member call expressions. Dynamic keys,
+  JS/TS templates with `${...}` interpolation, and computed or parenthesized
+  callees are not resolved as literal keys. For projects with custom JS/TS
+  localization wrappers, configure matching patterns scoped to the appropriate
+  languages.
 - Dart locale extraction reads top-level map literals in configured locale
   files. Complex runtime maps, imports/re-exports, or cross-file spreads are
   not evaluated; list all map files per locale.

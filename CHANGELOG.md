@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased
+
+### Added
+
+- Literal source key usage checking for JavaScript/TypeScript call expressions:
+  `keyUsagePatterns` now scans JS/TS calls using the JS/TS lexer, ignores
+  comments, regex bodies, and ordinary string literals, decodes escape
+  sequences, supports expression-free template literals, and reports
+  `missingSourceKey` with file/line/column locations.
+- Optional per-pattern language scoping via `keyUsagePatterns` objects with
+  `pattern` and `languages` (`dart`, `javascript`/`js`, `typescript`/`ts`).
+  Existing regex strings remain supported and apply to every source language.
+- Generic JS/TS key-usage fixtures covering present/absent keys, comments,
+  regex literals, ordinary strings, escapes, templates, accurate column
+  locations, and scoped patterns.
+
+### Changed
+
+- Default `keyUsagePatterns` now also apply to JS/TS sources; Dart key-usage
+  behavior, existing diagnostic fields, JSON shape, and exit codes are
+  unchanged.
+
 ## v0.1.0 (2026-12-25)
 
 ### Added
