@@ -410,6 +410,99 @@ void main() {
     });
   });
 
+  group('output formats', () {
+    test('github format emits workflow command annotations and summary', () {
+      final root = _fixtureDir('violations');
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = runCli(
+        <String>[
+          'check',
+          '--config',
+          p.join(root, 'i18n_guard.json'),
+          '--root',
+          root,
+          '--format',
+          'github',
+        ],
+        out: out,
+        err: err,
+      );
+      expect(code, 1);
+      expect(err, isEmpty);
+
+      final lines = out.toString().trimRight().split('\n');
+      final annotations = lines
+          .where((line) => line.startsWith('::error '))
+          .toList();
+      expect(annotations, hasLength(14));
+      expect(out.toString(), contains('::error file=lib/i18n/en.dart,line=5,'));
+      expect(
+        out.toString(),
+        contains('title=i18n_guard%3A%3AmissingLocaleKey::'),
+      );
+      expect(
+        out.toString(),
+        contains(
+          "missing key 'greeting.hello' in locale 'zh' (default locale 'en') (missingLocaleKey)",
+        ),
+      );
+      expect(
+        lines.last,
+        'i18n_guard: FAILED - 14 issue(s) '
+        '[keyParity=3, placeholders=1, missingSourceKeys=2, '
+        'hardcodedStrings=8]; keys: en=10, zh=9; source keys: 5; '
+        'files scanned: 3',
+      );
+    });
+
+    test('github-actions format alias is accepted', () {
+      final root = _fixtureDir('clean_json');
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = runCli(
+        <String>[
+          'check',
+          '--config',
+          p.join(root, 'i18n_guard.json'),
+          '--root',
+          root,
+          '--format',
+          'github-actions',
+        ],
+        out: out,
+        err: err,
+      );
+      expect(code, 0);
+      expect(err, isEmpty);
+      expect(out.toString(), isNot(contains('::error')));
+      expect(out.toString(), contains('i18n_guard: OK - '));
+    });
+
+    test('--format json is accepted', () {
+      final root = _fixtureDir('clean_json');
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final code = runCli(
+        <String>[
+          'check',
+          '--config',
+          p.join(root, 'i18n_guard.json'),
+          '--root',
+          root,
+          '--format',
+          'json',
+        ],
+        out: out,
+        err: err,
+      );
+      expect(code, 0);
+      expect(err, isEmpty);
+      final report = _parseJsonReport(out.toString());
+      expect(report['ok'], isTrue);
+    });
+  });
+
   group('CLI behavior', () {
     test('missing config and malformed arguments return exit 2', () {
       final out = StringBuffer();

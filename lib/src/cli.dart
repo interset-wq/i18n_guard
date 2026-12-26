@@ -12,7 +12,7 @@ const String _usageHeader = '''
 i18n_guard - offline localization drift guard for Dart/Flutter and WebView apps
 
 Usage:
-  i18n_guard check --config <path> [--root <dir>] [--json]
+  i18n_guard check --config <path> [--root <dir>] [--format <text|json|github>]
   i18n_guard --help
   i18n_guard --version
 ''';
@@ -32,10 +32,23 @@ ArgParser _buildParser() {
       'root',
       help: 'Analysis root directory (defaults to config "root" or cwd).',
     )
+    ..addOption(
+      'format',
+      abbr: 'f',
+      defaultsTo: 'text',
+      allowed: const <String>['text', 'json', 'github', 'github-actions'],
+      allowedHelp: const <String, String>{
+        'text': 'Human-readable file:line diagnostics (default).',
+        'json': 'Machine-readable JSON report.',
+        'github': 'GitHub Actions workflow command annotations.',
+        'github-actions': 'Alias for github.',
+      },
+      help: 'Output format.',
+    )
     ..addFlag(
       'json',
       negatable: false,
-      help: 'Write a machine-readable JSON report to stdout.',
+      help: 'Alias for --format json (kept for backward compatibility).',
     )
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show check help.');
   parser.addCommand('check', check);
@@ -87,17 +100,20 @@ int runCli(List<String> arguments, {StringSink? out, StringSink? err}) {
 
   final configPath = command['config'] as String;
   final rootOption = command['root'] as String?;
-  final jsonOutput = command['json'] as bool? ?? false;
+  final format = _resolveFormat(command);
 
   try {
     final config = loadConfig(configPath, cliRoot: rootOption);
     final report = runGuard(config);
-    if (jsonOutput) {
-      output.writeln(
-        const JsonEncoder.withIndent('  ').convert(report.toJson()),
-      );
-    } else {
-      _writeHumanReport(report, output);
+    switch (format) {
+      case _OutputFormat.json:
+        output.writeln(
+          const JsonEncoder.withIndent('  ').convert(report.toJson()),
+        );
+      case _OutputFormat.github:
+        _writeGithubReport(report, output);
+      case _OutputFormat.text:
+        _writeHumanReport(report, output);
     }
     return report.ok ? 0 : 1;
   } on GuardConfigException catch (error) {
@@ -108,6 +124,54 @@ int runCli(List<String> arguments, {StringSink? out, StringSink? err}) {
     errors.writeln('i18n_guard: error: ${error.message}$path');
     return 2;
   }
+}
+
+enum _OutputFormat { text, json, github }
+
+_OutputFormat _resolveFormat(ArgResults command) {
+  final jsonFlag = command['json'] as bool? ?? false;
+  final raw = command['format'] as String? ?? 'text';
+  final format = switch (raw) {
+    'json' => _OutputFormat.json,
+    'github' || 'github-actions' => _OutputFormat.github,
+    _ => _OutputFormat.text,
+  };
+  // --json flag wins as an explicit backward-compatible alias.
+  if (jsonFlag) return _OutputFormat.json;
+  return format;
+}
+
+String _escapeGithubProperty(String value) {
+  return value
+      .replaceAll('%', '%25')
+      .replaceAll('\r', '%0D')
+      .replaceAll('\n', '%0A')
+      .replaceAll(':', '%3A')
+      .replaceAll(',', '%2C');
+}
+
+String _escapeGithubMessage(String value) {
+  return value
+      .replaceAll('%', '%25')
+      .replaceAll('\r', '%0D')
+      .replaceAll('\n', '%0A');
+}
+
+void _writeGithubReport(GuardReport report, StringSink out) {
+  for (final diagnostic in report.diagnostics) {
+    final properties = <String>[
+      'file=${_escapeGithubProperty(diagnostic.file)}',
+      'line=${diagnostic.line}',
+      if (diagnostic.column != null) 'col=${diagnostic.column}',
+      'title=${_escapeGithubProperty('i18n_guard::${diagnostic.code}')}',
+    ].join(',');
+    final message = _escapeGithubMessage(
+      '${diagnostic.message} (${diagnostic.code})',
+    );
+    out.writeln('::error $properties::$message');
+  }
+  // Keep a human-readable summary as a plain line for log readability.
+  _writeHumanReport(report, out);
 }
 
 void _writeHumanReport(GuardReport report, StringSink out) {

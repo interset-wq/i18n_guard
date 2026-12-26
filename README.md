@@ -46,25 +46,31 @@ that runs offline in CI and does not require the Flutter SDK.
 
 ## Installation
 
-Clone the repository and resolve dependencies:
+Activate the CLI from pub.dev:
 
 ```sh
-git clone https://github.com/interset-wq/i18n_guard.git
-cd i18n_guard
-dart pub get
+dart pub global activate i18n_guard
 ```
 
-Run directly from the checkout:
+Then run:
 
 ```sh
-dart run bin/i18n_guard.dart check --config /path/to/your/repo/i18n_guard.json
-```
-
-Or activate the public executable from a local checkout:
-
-```sh
-dart pub global activate --source path .
 i18n_guard check --config i18n_guard.json
+```
+
+Or add it as a dev dependency in a Dart/Flutter project:
+
+```sh
+dart pub add --dev i18n_guard
+dart run i18n_guard check --config i18n_guard.json
+```
+
+### From source (alternative)
+
+```sh
+dart pub global activate --source path /path/to/i18n_guard
+# or run without global activation from a source checkout:
+dart run bin/i18n_guard.dart check --config i18n_guard.json
 ```
 
 ## Quick start
@@ -102,8 +108,8 @@ Create `i18n_guard.json` at the root of the project you want to guard:
         "reason": "Intentional bilingual search catalog"
       },
       {
-        "text": "已取消克隆",
-        "reason": "Internal cancellation sentinel"
+        "text": "DEBUG_ONLY_SENTINEL",
+        "reason": "Internal sentinel, not user-facing UI text"
       }
     ]
   }
@@ -113,13 +119,13 @@ Create `i18n_guard.json` at the root of the project you want to guard:
 Then run:
 
 ```sh
-dart run bin/i18n_guard.dart check --config i18n_guard.json
+i18n_guard check --config i18n_guard.json
 ```
 
 ## CLI usage
 
 ```text
-i18n_guard check --config <path> [--root <dir>] [--json]
+i18n_guard check --config <path> [--root <dir>] [--format <text|json|github>]
 i18n_guard --help
 i18n_guard --version
 ```
@@ -132,7 +138,10 @@ i18n_guard --version
   is absent the current working directory is used. All relative paths in the
   config (locale files, source roots, glob patterns, allowlist paths) resolve
   against the analysis root.
-- `--json`: writes only a machine-readable report to stdout.
+- `--format`, `-f`: output format. `text` (default) prints human-readable
+  diagnostics, `json` prints a machine-readable report, and `github` (alias
+  `github-actions`) emits GitHub Actions workflow command annotations.
+- `--json`: alias for `--format json` (kept for backward compatibility).
 
 Exit codes:
 
@@ -357,60 +366,37 @@ Either a boolean (`false` disables the check) or an object:
   and standalone string literals cannot trigger key-usage checks.
 - **JSON locale files**: decoded with `dart:convert`.
 
-## Real-world validation: PullRead
+## Real-world style example
 
-`example/pullread/i18n_guard.json` is a working configuration for the
-[PullRead](https://github.com/interset-wq/pullread) Flutter app, whose tables
-are split across `app_strings_en.dart`, `app_strings_extra_en.dart`,
-`app_strings_zh.dart`, and `app_strings_extra_zh.dart`, with a bundled WebView
-frontend in `assets/reader/reader.js`.
+`example/dart_webview_app/` contains a self-contained Dart + JavaScript
+example project and a matching configuration. It demonstrates the common setup:
+separate locale Dart tables, Dart/JS key usage scanning, and hardcoded-script
+detection for bundled WebView assets.
 
-Design of the example config:
-
-- Locale tables: two English Dart map files and two Chinese Dart map files,
-  merged per locale (1,262 keys per locale).
-- `sources`: Dart key usage patterns are scanned across `lib/` (excluding
-  locale files), covering all `.s(...)`, `strings(...)`, and
-  `strings.get(...)` calls. The same `keyUsagePatterns` mechanism also supports
-  JS/TS files when they are included in `sources.include`.
-- `hardcodedStrings`: scanned in `lib/src` and `assets/reader` (Dart/JS), with:
-  - `lib/src/i18n/**` and `assets/reader/vendor/**` excluded
-  - `lib/src/ui/settings/settings_search.dart` allowlisted by path because it
-    is an intentional bilingual search catalog
-  - exact literal `已取消克隆` allowlisted because it is an internal
-    cancellation sentinel shared across clone tasks and UI handling
-  - JS comments containing Chinese ignored automatically by the lexer
-  - `lib/main.dart` deliberately outside the hardcoded-string roots: its
-    Chinese literals are startup/error logging strings and are outside
-    PullRead's existing no-hardcoded-CJK guard scope, which covers `lib/src`
-    and the WebView reader; key usages in `lib/main.dart` are still checked via
-    the `lib/` source root.
-
-Validate against a checkout (read-only for the real repository; mutations run
-on a copy under the ignored `temp/` directory):
+Run the bundled validation script:
 
 ```sh
-./example/pullread/validate.sh /path/to/pullread
+./example/dart_webview_app/validate.sh
 ```
 
-Or run manually from this tool repository:
-
-```sh
-dart run bin/i18n_guard.dart check \
-  --config example/pullread/i18n_guard.json \
-  --root /path/to/pullread
-```
-
-The validation script passes on current PullRead, then creates
-`temp/pullread_validation` and verifies that mutations are caught:
+The script runs a clean check against the bundled project, copies it to a
+disposable scratch directory, applies a few mutations, and confirms that the
+expected diagnostics are reported:
 
 | Mutation | Expected diagnostic |
 | --- | --- |
-| Remove `common.cancel` from the Chinese table | `missingLocaleKey` |
-| Add `{unit}` placeholder to `time.minutesAgo` in Chinese | `placeholderMismatch` |
-| Add `context.s('mutation.missing.key')` source usage | `missingSourceKey` |
-| Add `const mutationHardcoded = '硬编码字符串';` in Dart | `hardcodedString` |
-| Append a Chinese string literal to `assets/reader/reader.js` | `hardcodedString` |
+| Remove a translation key from the non-default locale | `missingLocaleKey` |
+| Change a placeholder in the non-default locale | `placeholderMismatch` |
+| Add a literal source key missing from the default locale | `missingSourceKey` |
+| Add a hardcoded CJK string literal in Dart/JS source | `hardcodedString` |
+
+You can also run the guard manually against the bundled project:
+
+```sh
+dart run bin/i18n_guard.dart check \
+  --config example/dart_webview_app/i18n_guard.json \
+  --root example/dart_webview_app/project
+```
 
 ## GitHub Actions example
 
@@ -429,18 +415,15 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: stable
-      - name: Check out i18n_guard
-        uses: actions/checkout@v4
-        with:
-          repository: interset-wq/i18n_guard
-          path: .i18n_guard
       - name: Install i18n_guard
-        run: |
-          (cd .i18n_guard && dart pub get)
-          dart pub global activate --source path .i18n_guard
+        run: dart pub global activate i18n_guard
       - name: Run localization guard
-        run: dart pub global run i18n_guard check --config "$GITHUB_WORKSPACE/i18n_guard.json" --root "$GITHUB_WORKSPACE"
+        run: i18n_guard check --config i18n_guard.json --format github
 ```
+
+If you prefer to pin or run from a local checkout, activate from a source path
+instead (`dart pub global activate --source path .i18n_guard`) and run
+`i18n_guard check --config i18n_guard.json --root . --format github`.
 
 ## Relationship to Flutter `gen-l10n` / ARB
 
@@ -451,8 +434,8 @@ tables:
 - It complements `gen-l10n`/ARB projects by guarding literal call sites,
   placeholder parity, and hardcoded strings in Dart and bundled JS/TS.
 - It also supports projects that keep hand-written `Map<String, String>` Dart
-  tables or JSON locale files (such as PullRead) without requiring generated
-  localization code or the Flutter SDK.
+  tables or JSON locale files without requiring generated localization code or
+  the Flutter SDK.
 - It does not generate code, convert between ARB/JSON/Dart, or replace
   `gen-l10n`; it can run alongside either system in CI.
 - Flat JSON tables are expected; ARB metadata or nested JSON structures need to
@@ -488,10 +471,8 @@ dart pub get
 dart format --output=none --set-exit-if-changed .
 dart analyze
 dart test
-./example/pullread/validate.sh /path/to/pullread
+./example/dart_webview_app/validate.sh
 ```
-
-Temporary files go in `temp/` (git-ignored).
 
 ## License
 

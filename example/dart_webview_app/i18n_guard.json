@@ -1,0 +1,22 @@
+{
+  "locales": {
+    "en": {
+      "default": true,
+      "dart": ["lib/i18n/en.dart"]
+    },
+    "zh": {
+      "dart": ["lib/i18n/zh.dart"]
+    }
+  },
+  "sources": {
+    "roots": ["lib", "assets"],
+    "include": ["**/*.dart", "**/*.js"],
+    "exclude": ["lib/i18n/**"]
+  },
+  "hardcodedStrings": {
+    "roots": ["lib/src", "assets"],
+    "include": ["**/*.dart", "**/*.js"],
+    "exclude": ["lib/i18n/**"],
+    "scripts": ["cjk"]
+  }
+}

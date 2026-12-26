@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## Unreleased
+## 0.2.0 (2026-12-26)
 
 ### Added
 
@@ -17,12 +17,19 @@ All notable changes to this project are documented in this file.
 - Generic JS/TS key-usage fixtures covering present/absent keys, comments,
   regex literals, ordinary strings, escapes, templates, accurate column
   locations, and scoped patterns.
+- `--format github` (alias `github-actions`) output for `check`, emitting
+  GitHub Actions workflow command annotations while keeping text/JSON output
+  and exit codes unchanged.
 
 ### Changed
 
 - Default `keyUsagePatterns` now also apply to JS/TS sources; Dart key-usage
   behavior, existing diagnostic fields, JSON shape, and exit codes are
   unchanged.
+- Replaced the project-specific example with a self-contained generic
+  Dart + WebView example and validation script.
+- Documentation now prefers package-manager installation/usage and avoids
+  inaccessible repository-specific references.
 
 ## v0.1.0 (2026-12-25)
 
@@ -44,6 +51,6 @@ All notable changes to this project are documented in this file.
 - Fixture-based test suite covering key parity, placeholders, source keys,
   raw/triple strings, comments, Dart/JS hardcoded CJK, JSON locales, multi-file
   Dart tables, allowlists, clean passes, JSON output, and exit codes.
-- PullRead real-world example configuration and validation script with temp-copy
+- Real-world style example configuration and validation script with disposable-copy
   mutation checks.
 - README, MIT license, and CI workflow.
