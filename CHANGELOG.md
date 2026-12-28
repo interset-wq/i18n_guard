@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.3.0 (2026-12-28)
+
+### Added
+
+- Example validator supports `I18N_GUARD_BIN` so it can run against an
+  installed `i18n_guard` executable instead of the repository checkout.
+- CI now validates the bundled example with both the source checkout and the
+  published pub.dev CLI, and checks `dart pub publish --dry-run`.
+
+### Changed
+
+- Example documentation describes standalone validation with the published CLI.
+
 ## 0.2.0 (2026-12-26)
 
 ### Added

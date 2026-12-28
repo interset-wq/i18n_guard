@@ -40,7 +40,7 @@ run_expect_violation() {
   local expected_text="$3"
   set +e
   local output
-  output="$(dart run bin/i18n_guard.dart check --config "$CONFIG" --root "$WORK_DIR/project" --json 2>&1)"
+  output="$(run_guard check --config "$CONFIG" --root "$WORK_DIR/project" --json 2>&1)"
   local status=$?
   set -e
   if [ "$status" -ne 1 ]; then
@@ -60,9 +60,22 @@ run_expect_violation() {
 
 cd "$TOOL_ROOT"
 
+GUARD_BIN="${I18N_GUARD_BIN:-}"
+run_guard() {
+  if [ -n "$GUARD_BIN" ]; then
+    "$GUARD_BIN" "$@"
+  else
+    dart run bin/i18n_guard.dart "$@"
+  fi
+}
+
 echo "[1/4] Clean run against the example project:"
-echo "$ dart run bin/i18n_guard.dart check --config $CONFIG_REL --root $PROJECT_DIR"
-if ! dart run bin/i18n_guard.dart check --config "$CONFIG" --root "$PROJECT_DIR"; then
+if [ -n "$GUARD_BIN" ]; then
+  echo "$ $GUARD_BIN check --config $CONFIG_REL --root $PROJECT_DIR"
+else
+  echo "$ dart run bin/i18n_guard.dart check --config $CONFIG_REL --root $PROJECT_DIR"
+fi
+if ! run_guard check --config "$CONFIG" --root "$PROJECT_DIR"; then
   fail "expected the bundled example project to pass"
 fi
 
