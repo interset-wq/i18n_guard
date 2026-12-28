@@ -20,3 +20,18 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze
       - run: dart test
+      - run: dart pub publish --dry-run
+      - run: ./example/dart_webview_app/validate.sh
+
+  published-consumer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub global activate i18n_guard
+      - name: Validate example with published CLI
+        run: |
+          export PATH="$HOME/.pub-cache/bin:$PATH"
+          I18N_GUARD_BIN=i18n_guard ./example/dart_webview_app/validate.sh

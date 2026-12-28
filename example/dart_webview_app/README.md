@@ -14,10 +14,18 @@ configuration for a small Dart + JavaScript/WebView-style app.
 
 ## Usage
 
-From the `i18n_guard` repository:
+From the `i18n_guard` repository, using the source checkout:
 
 ```sh
 ./example/dart_webview_app/validate.sh
+```
+
+To validate an installed CLI from pub.dev instead of the source checkout, set
+`I18N_GUARD_BIN`:
+
+```sh
+dart pub global activate i18n_guard
+I18N_GUARD_BIN=i18n_guard ./example/dart_webview_app/validate.sh
 ```
 
 You can also pass a compatible project directory as the first argument:
