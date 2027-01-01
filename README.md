@@ -464,6 +464,13 @@ tables:
 - No auto-fix, unused-key detection within the default locale, key ordering
   enforcement, or translation generation.
 
+## Versioning
+
+Releases follow [Semantic Versioning](https://semver.org/). Starting with
+1.0.0, the CLI flags, `i18n_guard.json` configuration schema, exit codes and
+diagnostic output formats are stable public contracts: breaking changes require
+a new major version, while new options and diagnostics are minor releases.
+
 ## Development
 
 ```sh

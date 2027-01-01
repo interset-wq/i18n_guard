@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 1.0.0 (2027-01-01)
+
+### Changed
+
+- Promoted the package to 1.0.0 with no breaking changes since 0.3.0. The CLI
+  flags, `i18n_guard.json` configuration schema, exit codes and diagnostic
+  formats are now covered by Semantic Versioning; additive options and new
+  diagnostics remain minor releases.
+
 ## 0.3.0 (2026-12-28)
 
 ### Added
